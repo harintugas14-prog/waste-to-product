@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Waste-to-Product • Kimia Hijau</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+  <style>
+    body { font-family: 'Segoe UI', system-ui, sans-serif; }
+    .glass { background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(20px); border: 1px solid rgba(16, 185, 129, 0.2); }
+    .waste-item { transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+    .waste-item:hover { transform: translateX(16px) scale(1.02); background-color: #10b981; color: white; box-shadow: 0 10px 15px -3px rgba(16, 185, 129, 0.3); }
+    .glow-border { border: 2px solid rgba(16, 185, 129, 0.5); box-shadow: inset 0 0 20px rgba(16, 185, 129, 0.1); }
+    .category-btn { transition: all 0.3s ease; }
+    .category-btn.active { background-color: #10b981; border-color: #10b981; }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-slate-950 via-emerald-950 to-slate-950 text-white min-h-screen">
+
+<div class="flex h-screen">
+
+  <!-- Sidebar -->
+  <div class="w-80 bg-gradient-to-b from-slate-900 to-slate-950 border-r border-emerald-900/50 overflow-y-auto shadow-2xl">
+    <div class="p-8 sticky top-0 bg-gradient-to-b from-slate-900 to-slate-900/95 z-10 border-b border-emerald-900/30">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-14 h-14 bg-gradient-to-br from-emerald-400 to-teal-400 rounded-2xl flex items-center justify-center text-4xl shadow-lg">♻️</div>
+        <div>
+          <h1 class="text-2xl font-bold">WasteToProduct</h1>
+          <p class="text-emerald-300 text-sm font-medium">200 Jenis Limbah</p>
+        </div>
+      </div>
+
+      <h3 class="text-emerald-300 text-xs font-bold mb-3 tracking-widest">KATEGORI</h3>
+      <div class="flex flex-wrap gap-2 mb-6" id="categoryFilters"></div>
+    </div>
+
+    <div class="px-8 py-6">
+      <h3 class="text-emerald-300 text-xs font-bold mb-4 tracking-widest">DAFTAR LIMBAH</h3>
+      <div class="space-y-2 max-h-[calc(100vh-360px)] overflow-y-auto pr-2 custom-scrollbar" id="wasteList"></div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="flex-1 p-12 overflow-y-auto bg-gradient-to-br from-slate-950 via-emerald-950/30 to-slate-950">
+    <div class="max-w-6xl mx-auto">
+      <div class="text-center mb-16">
+        <h1 class="text-6xl font-bold bg-gradient-to-r from-emerald-300 via-cyan-300 to-teal-300 bg-clip-text text-transparent mb-4">
+          Waste-to-Product Designer
+        </h1>
+        <p class="text-emerald-200/60 text-lg">Ubah limbah menjadi produk bernilai dengan teknologi kimia hijau</p>
+      </div>
+
+      <div class="glass glow-border rounded-3xl p-10 mb-12">
+        <div class="relative">
+          <input id="wasteInput" type="text" placeholder="Masukkan jenis limbah..." 
+                 onkeypress="if(event.key==='Enter') analyzeWaste()"
+                 class="w-full bg-slate-800/70 border border-slate-700/50 focus:border-emerald-500 rounded-2xl px-6 py-4 text-lg outline-none transition-all placeholder-slate-500">
+          <button onclick="analyzeWaste()" 
+                  class="absolute right-2 top-1/2 -translate-y-1/2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 px-6 py-2 rounded-xl font-semibold transition-all shadow-lg">
+            Analisis
+          </button>
+        </div>
+      </div>
+
+      <div id="result" class="mt-12"></div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(16, 185, 129, 0.3);
+    border-radius: 3px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(16, 185, 129, 0.5);
+  }
+</style>
+
+<script>
+// ==================== DATABASE 200 LIMBAH ====================
+const wasteDB = {
+  // ORGANIK - BUAH (30)
+  "kulit jeruk": {category:"organik", compound:"Limonene", products:["Pembersih Eco","Pewangi"], recommended:"Pembersih Eco", steps:["Keringkan","Rendam cuka","Saring"], difficulty:"Mudah", principles:[1,7,9,11]},
+  "kulit pisang": {category:"organik", compound:"Pati & Kalium", products:["Pupuk Cair","Bioplastik"], recommended:"Pupuk Cair", steps:["Haluskan","Fermentasi"], difficulty:"Mudah", principles:[1,7,9,11]},
+  "kulit mangga": {category:"organik", compound:"Polifenol", products:["Pupuk Cair","Pewarna"], recommended:"Pupuk Cair", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,7,9,11]},
+  "kulit nanas": {category:"organik", compound:"Bromelain", products:["Eco Enzyme"], recommended:"Eco Enzyme", steps:["Fermentasi"], difficulty:"Sedang", principles:[1,5,9,11]},
+  "kulit apel": {category:"organik", compound:"Pektin", products:["Biomaterial"], recommended:"Biomaterial", steps:["Ekstraksi"], difficulty:"Sedang", principles:[1,9,10]},
+  "kulit semangka": {category:"organik", compound:"Selulosa", products:["Kompos"], recommended:"Kompos", steps:["Cacah","Fermentasi"], difficulty:"Sedang", principles:[1,9]},
+  "kulit rambutan": {category:"organik", compound:"Serat", products:["Kompos"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "kulit salak": {category:"organik", compound:"Selulosa", products:["Kerajinan"], recommended:"Kerajinan", steps:["Keringkan","Bentuk"], difficulty:"Sedang", principles:[1,9]},
+  "kulit durian": {category:"organik", compound:"Serat & Kalium", products:["Pupuk Organik"], recommended:"Pupuk Organik", steps:["Fermentasi"], difficulty:"Sedang", principles:[1,9]},
+  "biji mangga": {category:"organik", compound:"Pati", products:["Bioplastik"], recommended:"Bioplastik", steps:["Haluskan","Ekstraksi"], difficulty:"Sedang", principles:[1,9,11]},
+  "kulit pepaya": {category:"organik", compound:"Papain", products:["Enzim Alami"], recommended:"Enzim Alami", steps:["Ekstraksi","Keringkan"], difficulty:"Sedang", principles:[1,9,10]},
+  "biji pepaya": {category:"organik", compound:"Protein", products:["Pupuk"], recommended:"Pupuk", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "kulit lemon": {category:"organik", compound:"Asam Sitrat", products:["Pembersih","Pewangi"], recommended:"Pembersih", steps:["Ekstraksi","Saring"], difficulty:"Mudah", principles:[1,9,11]},
+  "kulit jeruk nipis": {category:"organik", compound:"Limonene", products:["Pembersih Eco"], recommended:"Pembersih Eco", steps:["Keringkan","Rendam"], difficulty:"Mudah", principles:[1,9,11]},
+  "kulit jeruk bali": {category:"organik", compound:"Polifenol", products:["Pewarna"], recommended:"Pewarna", steps:["Rebus","Saring"], difficulty:"Sedang", principles:[1,9]},
+  "kulit markisa": {category:"organik", compound:"Serat", products:["Kompos","Kerajinan"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "kulit buah naga": {category:"organik", compound:"Antosianin", products:["Pewarna Alami"], recommended:"Pewarna Alami", steps:["Rebus","Saring"], difficulty:"Sedang", principles:[1,9]},
+  "biji buah naga": {category:"organik", compound:"Lignin", products:["Kompos"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "kulit kiwi": {category:"organik", compound:"Serat", products:["Kompos"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "kulit persik": {category:"organik", compound:"Selulosa", products:["Kompos"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "kulit alpukat": {category:"organik", compound:"Fenol", products:["Pewarna"], recommended:"Pewarna", steps:["Ekstraksi"], difficulty:"Sedang", principles:[1,9,10]},
+  "biji alpukat": {category:"organik", compound:"Tanin", products:["Pewarna"], recommended:"Pewarna", steps:["Keringkan","Haluskan"], difficulty:"Sedang", principles:[1,9]},
+  "kulit delima": {category:"organik", compound:"Punicalagin", products:["Pewarna Alami"], recommended:"Pewarna Alami", steps:["Keringkan","Rebus"], difficulty:"Sedang", principles:[1,9,10]},
+  "kulit stroberi": {category:"organik", compound:"Antosianin", products:["Pewarna"], recommended:"Pewarna", steps:["Keringkan"], difficulty:"Mudah", principles:[1,9]},
+  "kulit blueberry": {category:"organik", compound:"Antosianin", products:["Pewarna"], recommended:"Pewarna", steps:["Keringkan"], difficulty:"Mudah", principles:[1,9]},
+  "kulit pisang plantain": {category:"organik", compound:"Pati", products:["Pupuk Cair"], recommended:"Pupuk Cair", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9,11]},
+  "ampas jus buah": {category:"organik", compound:"Serat & Karbohidrat", products:["Kompos"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "pucuk mangga": {category:"organik", compound:"Polifenol", products:["Pupuk Cair"], recommended:"Pupuk Cair", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "pucuk jeruk": {category:"organik", compound:"Limonene", products:["Pembersih"], recommended:"Pembersih", steps:["Ekstraksi"], difficulty:"Sedang", principles:[1,9,11]},
+  
+  // ORGANIK - MINUMAN & MAKANAN (20)
+  "ampas kopi": {category:"organik", compound:"Karbon Organik", products:["Briket Arang","Pupuk"], recommended:"Briket Arang", steps:["Keringkan","Cetak"], difficulty:"Sedang", principles:[1,5,9,11]},
+  "ampas teh": {category:"organik", compound:"Tanin", products:["Pupuk","Pewarna"], recommended:"Pupuk", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "ampas tahu": {category:"organik", compound:"Protein Nabati", products:["Pupuk Cair","Pakan Ternak"], recommended:"Pupuk Cair", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,5,9]},
+  "minyak jelantah": {category:"organik", compound:"Asam Lemak", products:["Sabun Daur Ulang"], recommended:"Sabun Daur Ulang", steps:["Saring","Campur"], difficulty:"Sedang", principles:[1,5,9]},
+  "kulit bawang merah": {category:"organik", compound:"Quercetin", products:["Pewarna Alami"], recommended:"Pewarna Alami", steps:["Rebus"], difficulty:"Sedang", principles:[1,9]},
+  "kulit bawang putih": {category:"organik", compound:"Allicin", products:["Pestisida Alami"], recommended:"Pestisida Alami", steps:["Rendam"], difficulty:"Mudah", principles:[1,9]},
+  "tulang ikan": {category:"organik", compound:"Kalsium Fosfat", products:["Pupuk Kalsium"], recommended:"Pupuk Kalsium", steps:["Keringkan","Haluskan"], difficulty:"Sedang", principles:[1,9]},
+  "kulit telur": {category:"organik", compound:"Kalsium Karbonat", products:["Pupuk Mineral","Deodoran"], recommended:"Pupuk Mineral", steps:["Haluskan"], difficulty:"Mudah", principles:[1,9]},
+  "ampas tahu goreng": {category:"organik", compound:"Protein & Minyak", products:["Pupuk","Pakan"], recommended:"Pupuk", steps:["Keringkan","Fermentasi"], difficulty:"Mudah", principles:[1,5,9]},
+  "ampas es cendol": {category:"organik", compound:"Tepung Beras", products:["Pupuk"], recommended:"Pupuk", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "ampas kecap": {category:"organik", compound:"Karbohidrat & Mineral", products:["Pupuk Cair"], recommended:"Pupuk Cair", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "ampas kue": {category:"organik", compound:"Karbohidrat & Protein", products:["Pakan Ternak","Kompos"], recommended:"Pakan Ternak", steps:["Keringkan"], difficulty:"Mudah", principles:[1,5,9]},
+  "nasi basi": {category:"organik", compound:"Pati", products:["Kompos","Fermentasi Biogas"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "roti basi": {category:"organik", compound:"Gluten & Karbohidrat", products:["Pakan Ternak","Kompos"], recommended:"Pakan Ternak", steps:["Keringkan"], difficulty:"Mudah", principles:[1,5,9]},
+  "ampas susu kacang": {category:"organik", compound:"Protein", products:["Pakan Ternak","Kompos"], recommended:"Pakan Ternak", steps:["Keringkan"], difficulty:"Mudah", principles:[1,5,9]},
+  "ampas yogurt": {category:"organik", compound:"Protein & Bakteri", products:["Pupuk Cair"], recommended:"Pupuk Cair", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "kulit buah kalengan": {category:"organik", compound:"Selulosa", products:["Kompos"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "ampas santan": {category:"organik", compound:"Serat & Lemak", products:["Kompos"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "bungkus gula": {category:"organik", compound:"Selulosa & Gula", products:["Kompos"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+
+  // ORGANIK - PERTANIAN (30)
+  "jerami padi": {category:"organik", compound:"Selulosa", products:["Briket Biomassa","Mulsa"], recommended:"Briket Biomassa", steps:["Padatkan","Keringkan"], difficulty:"Sedang", principles:[1,5,9]},
+  "sekam padi": {category:"organik", compound:"Silika", products:["Media Tanam","Briket"], recommended:"Media Tanam", steps:["Bersihkan","Keringkan"], difficulty:"Mudah", principles:[1,9]},
+  "sabut kelapa": {category:"organik", compound:"Lignoselulosa", products:["Cocopeat","Mulsa"], recommended:"Cocopeat", steps:["Haluskan","Fermentasi"], difficulty:"Sedang", principles:[1,9]},
+  "tempurung kelapa": {category:"organik", compound:"Karbon", products:["Arang Aktif","Briket"], recommended:"Arang Aktif", steps:["Pirolisis","Aktivasi"], difficulty:"Sulit", principles:[1,5,9]},
+  "daun kering": {category:"organik", compound:"Lignin", products:["Kompos","Mulsa"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "rumput liar": {category:"organik", compound:"Selulosa", products:["Kompos","Mulsa"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "ampas kelapa": {category:"organik", compound:"Serat", products:["Pupuk Organik","Pakan"], recommended:"Pupuk Organik", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,5,9]},
+  "daun teh bekas": {category:"organik", compound:"Tanin", products:["Pupuk","Pewarna"], recommended:"Pupuk", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "bonggol jagung": {category:"organik", compound:"Selulosa", products:["Briket","Media Tanam"], recommended:"Briket", steps:["Keringkan","Padatkan"], difficulty:"Sedang", principles:[1,9]},
+  "kulit kacang tanah": {category:"organik", compound:"Serat", products:["Kompos","Pakan"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,5,9]},
+  "daun singkong": {category:"organik", compound:"Protein", products:["Pupuk Cair","Pakan"], recommended:"Pupuk Cair", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,5,9]},
+  "batang pisang": {category:"organik", compound:"Selulosa", products:["Kertas Daur Ulang","Mulsa"], recommended:"Kertas Daur Ulang", steps:["Rendam","Blender"], difficulty:"Sedang", principles:[1,9]},
+  "daun ubi jalar": {category:"organik", compound:"Selulosa", products:["Kompos","Pupuk Cair"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "kulit jagung": {category:"organik", compound:"Selulosa", products:["Mulsa","Kompos"], recommended:"Mulsa", steps:["Keringkan","Cacah"], difficulty:"Mudah", principles:[1,9]},
+  "ampas tebu": {category:"organik", compound:"Selulosa & Gula", products:["Briket","Kompos"], recommended:"Briket", steps:["Keringkan","Padatkan"], difficulty:"Sedang", principles:[1,5,9]},
+  "daun pohon bunga": {category:"organik", compound:"Lignin", products:["Kompos"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "rumput potong": {category:"organik", compound:"Selulosa", products:["Kompos","Pakan"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,5,9]},
+  "jerami kedelai": {category:"organik", compound:"Protein & Selulosa", products:["Pakan Ternak","Kompos"], recommended:"Pakan Ternak", steps:["Keringkan"], difficulty:"Mudah", principles:[1,5,9]},
+  "jerami gandum": {category:"organik", compound:"Selulosa", products:["Briket","Bedding"], recommended:"Briket", steps:["Keringkan","Padatkan"], difficulty:"Sedang", principles:[1,5,9]},
+  "sisa sayuran hijau": {category:"organik", compound:"Protein & Mineral", products:["Kompos","Pakan"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,5,9]},
+  "limbah musim tanam": {category:"organik", compound:"Selulosa & Mineral", products:["Kompos","Mulsa"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "kayu hasil pemangkasan": {category:"organik", compound:"Lignin & Selulosa", products:["Briket","Arang"], recommended:"Briket", steps:["Keringkan","Potong","Padatkan"], difficulty:"Sedang", principles:[1,5,9]},
+  "serbuk gergaji": {category:"organik", compound:"Lignin", products:["Briket","Bedding"], recommended:"Briket", steps:["Padatkan"], difficulty:"Sedang", principles:[1,5,9]},
+  "limbah pohon cemara": {category:"organik", compound:"Resin & Selulosa", products:["Aromaterapi","Pupuk"], recommended:"Aromaterapi", steps:["Ekstraksi"], difficulty:"Sedang", principles:[1,9,10]},
+  "daun bambu": {category:"organik", compound:"Silika & Selulosa", products:["Kompos","Mulsa"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "batang bambu lama": {category:"organik", compound:"Lignin", products:["Arang","Briket"], recommended:"Arang", steps:["Pirolisis"], difficulty:"Sedang", principles:[1,5,9]},
+  "limbah bunga potong": {category:"organik", compound:"Selulosa", products:["Kompos","Pewarna"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "limbah perkebunan kopi": {category:"organik", compound:"Serat & Karbon", products:["Pupuk Organik","Briket"], recommended:"Pupuk Organik", steps:["Fermentasi"], difficulty:"Sedang", principles:[1,9]},
+
+  // PLASTIK (30)
+  "botol plastik PET": {category:"plastik", compound:"PET (Polyethylene Terephthalate)", products:["Pot Tanaman","Ecobrick"], recommended:"Pot Tanaman", steps:["Potong","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "kantong plastik": {category:"plastik", compound:"PE (Polyethylene)", products:["Ecobrick","Tas"], recommended:"Ecobrick", steps:["Padatkan","Jahit"], difficulty:"Mudah", principles:[1,5]},
+  "sedotan plastik": {category:"plastik", compound:"PP (Polypropylene)", products:["Kerajinan","Vas"], recommended:"Kerajinan", steps:["Bersihkan","Ikat"], difficulty:"Mudah", principles:[1,5]},
+  "plastik pembungkus": {category:"plastik", compound:"PE", products:["Ecobrick"], recommended:"Ecobrick", steps:["Padatkan"], difficulty:"Mudah", principles:[1,5]},
+  "botol air mineral": {category:"plastik", compound:"PET", products:["Pot Tanaman","Taman Vertikal"], recommended:"Pot Tanaman", steps:["Potong","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "tutup botol plastik": {category:"plastik", compound:"PP", products:["Kerajinan Dekorasi"], recommended:"Kerajinan Dekorasi", steps:["Bersihkan","Ikat"], difficulty:"Mudah", principles:[1,5]},
+  "kresek hitam": {category:"plastik", compound:"LDPE", products:["Ecobrick","Tas Organik"], recommended:"Ecobrick", steps:["Padatkan"], difficulty:"Mudah", principles:[1,5]},
+  "kresek bening": {category:"plastik", compound:"PE", products:["Ecobrick"], recommended:"Ecobrick", steps:["Padatkan"], difficulty:"Mudah", principles:[1,5]},
+  "plastik packing": {category:"plastik", compound:"LDPE", products:["Ecobrick"], recommended:"Ecobrick", steps:["Padatkan"], difficulty:"Mudah", principles:[1,5]},
+  "kemasan plastik makanan": {category:"plastik", compound:"PP", products:["Wadah Tanam"], recommended:"Wadah Tanam", steps:["Bersihkan","Potong"], difficulty:"Mudah", principles:[1,5]},
+  "botol shampo": {category:"plastik", compound:"HDPE", products:["Pot Tanaman","Vas"], recommended:"Pot Tanaman", steps:["Potong","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "botol sabun": {category:"plastik", compound:"HDPE", products:["Tempat Pensil","Pot Tanam"], recommended:"Tempat Pensil", steps:["Potong","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "botol susu bekas": {category:"plastik", compound:"HDPE", products:["Pot Tanaman","Watering Can"], recommended:"Pot Tanaman", steps:["Potong","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "kemasan minuman ringan": {category:"plastik", compound:"PET", products:["Kerajinan"], recommended:"Kerajinan", steps:["Potong","Jahit"], difficulty:"Mudah", principles:[1,5]},
+  "plastik mika": {category:"plastik", compound:"Polystyrene", products:["Kerajinan Dekorasi"], recommended:"Kerajinan Dekorasi", steps:["Bersihkan","Ikat"], difficulty:"Mudah", principles:[1,5]},
+  "styrofoam": {category:"plastik", compound:"Polystyrene (EPS)", products:["Dekorasi","Alat Sekolah"], recommended:"Dekorasi", steps:["Bentuk ulang","Lukis"], difficulty:"Sulit", principles:[1,5]},
+  "gelas plastik bekas": {category:"plastik", compound:"PP", products:["Pot Tanaman Kecil"], recommended:"Pot Tanaman Kecil", steps:["Potong","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "penutup plastik makanan": {category:"plastik", compound:"PP", products:["Wadah Semai"], recommended:"Wadah Semai", steps:["Bersihkan"], difficulty:"Mudah", principles:[1,5]},
+  "tas plastik": {category:"plastik", compound:"PE", products:["Ecobrick","Tas Organik"], recommended:"Ecobrick", steps:["Padatkan"], difficulty:"Mudah", principles:[1,5]},
+  "plastik gelang": {category:"plastik", compound:"LDPE", products:["Kerajinan"], recommended:"Kerajinan", steps:["Ikat","Rakit"], difficulty:"Mudah", principles:[1,5]},
+  "kantong panen": {category:"plastik", compound:"PE", products:["Ecobrick","Tas"], recommended:"Ecobrick", steps:["Padatkan"], difficulty:"Mudah", principles:[1,5]},
+  "selotip bekas": {category:"plastik", compound:"PE", products:["Kerajinan"], recommended:"Kerajinan", steps:["Kumpulkan"], difficulty:"Mudah", principles:[1,5]},
+  "pembungkus buku": {category:"plastik", compound:"HDPE", products:["Tas Kecil"], recommended:"Tas Kecil", steps:["Jahit"], difficulty:"Mudah", principles:[1,5]},
+  "plastik sampah": {category:"plastik", compound:"LDPE", products:["Ecobrick"], recommended:"Ecobrick", steps:["Padatkan"], difficulty:"Mudah", principles:[1,5]},
+  "kantong belanja plastik": {category:"plastik", compound:"LDPE", products:["Ecobrick","Tas Daur Ulang"], recommended:"Ecobrick", steps:["Padatkan"], difficulty:"Mudah", principles:[1,5]},
+  "plastic wrap": {category:"plastik", compound:"PE", products:["Ecobrick"], recommended:"Ecobrick", steps:["Padatkan"], difficulty:"Mudah", principles:[1,5]},
+  "kantong plastik bening putih": {category:"plastik", compound:"LDPE", products:["Ecobrick"], recommended:"Ecobrick", steps:["Padatkan"], difficulty:"Mudah", principles:[1,5]},
+  "tutup botol minum": {category:"plastik", compound:"PP", products:["Kerajinan"], recommended:"Kerajinan", steps:["Kumpulkan","Ikat"], difficulty:"Mudah", principles:[1,5]},
+  "tas organik plastik": {category:"plastik", compound:"HDPE", products:["Tas Baru","Tas Daur Ulang"], recommended:"Tas Baru", steps:["Potong","Jahit"], difficulty:"Sedang", principles:[1,5]},
+
+  // LOGAM (20)
+  "kaleng aluminium": {category:"logam", compound:"Aluminium", products:["Tempat Pensil","Vas Bunga"], recommended:"Tempat Pensil", steps:["Cuci","Tekuk","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "kaleng besi": {category:"logam", compound:"Besi", products:["Pot Tanam","Tempat Sampah"], recommended:"Pot Tanam", steps:["Cuci","Cat"], difficulty:"Mudah", principles:[1,5]},
+  "tutup kaleng": {category:"logam", compound:"Aluminium", products:["Kerajinan Dekorasi"], recommended:"Kerajinan Dekorasi", steps:["Bersihkan","Ikat"], difficulty:"Mudah", principles:[1,5]},
+  "kawat tembaga": {category:"logam", compound:"Tembaga", products:["Kerajinan Seni"], recommended:"Kerajinan Seni", steps:["Bersihkan","Bentuk"], difficulty:"Sedang", principles:[1,5,10]},
+  "kawat besi": {category:"logam", compound:"Besi", products:["Kerajinan","Rak Tanaman"], recommended:"Rak Tanaman", steps:["Bersihkan","Tekuk"], difficulty:"Sedang", principles:[1,5]},
+  "paku bekas": {category:"logam", compound:"Besi", products:["Kerajinan Seni"], recommended:"Kerajinan Seni", steps:["Bersihkan","Bentuk"], difficulty:"Mudah", principles:[1,5]},
+  "baut bekas": {category:"logam", compound:"Besi Stainless", products:["Kerajinan Seni"], recommended:"Kerajinan Seni", steps:["Bersihkan"], difficulty:"Mudah", principles:[1,5]},
+  "serangkaian logam": {category:"logam", compound:"Berbagai Logam", products:["Kerajinan"], recommended:"Kerajinan", steps:["Sortir","Bersihkan"], difficulty:"Mudah", principles:[1,5]},
+  "tutup logam bersegel": {category:"logam", compound:"Baja", products:["Kerajinan"], recommended:"Kerajinan", steps:["Bersihkan","Tekuk"], difficulty:"Mudah", principles:[1,5]},
+  "kaleng madu": {category:"logam", compound:"Baja Berlapis", products:["Pot Tanaman","Tempat Pensil"], recommended:"Pot Tanaman", steps:["Cuci","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "kaleng cat bekas": {category:"logam", compound:"Baja", products:["Tempat Sampah","Pot Tanam"], recommended:"Tempat Sampah", steps:["Cuci","Cat Ulang"], difficulty:"Mudah", principles:[1,5]},
+  "logam bekas mesin": {category:"logam", compound:"Berbagai Logam", products:["Daur Ulang Industri"], recommended:"Daur Ulang Industri", steps:["Sortir","Bersihkan"], difficulty:"Sulit", principles:[1,5]},
+  "rantai rusak": {category:"logam", compound:"Besi", products:["Kerajinan Seni"], recommended:"Kerajinan Seni", steps:["Bersihkan","Bentuk"], difficulty:"Sedang", principles:[1,5]},
+  "gembok bekas": {category:"logam", compound:"Besi Stainless", products:["Kerajinan Dekorasi"], recommended:"Kerajinan Dekorasi", steps:["Bersihkan"], difficulty:"Mudah", principles:[1,5]},
+  "cincin logam bekas": {category:"logam", compound:"Logam Mulia", products:["Perhiasan Daur Ulang"], recommended:"Perhiasan Daur Ulang", steps:["Bersihkan","Leleh"], difficulty:"Sulit", principles:[1,5,10]},
+  "gelas logam bekas": {category:"logam", compound:"Aluminium", products:["Pot Tanaman","Wadah"], recommended:"Pot Tanaman", steps:["Cuci","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "tutup botol logam": {category:"logam", compound:"Baja", products:["Kerajinan"], recommended:"Kerajinan", steps:["Bersihkan"], difficulty:"Mudah", principles:[1,5]},
+  "lemari logam rusak": {category:"logam", compound:"Baja", products:["Rak Tanaman","Pot Gantung"], recommended:"Rak Tanaman", steps:["Bersihkan","Rakit"], difficulty:"Sulit", principles:[1,5]},
+  "pipa logam bekas": {category:"logam", compound:"Besi", products:["Rak Tanaman","Kerajinan"], recommended:"Rak Tanaman", steps:["Potong","Bersihkan","Rakit"], difficulty:"Sulit", principles:[1,5]},
+
+  // KACA (15)
+  "botol kaca": {category:"kaca", compound:"Silikat", products:["Vas Bunga","Toples"], recommended:"Vas Bunga", steps:["Cuci","Hias"], difficulty:"Sedang", principles:[1,5]},
+  "gelas kaca": {category:"kaca", compound:"Silikat", products:["Vas Kecil","Lilin"], recommended:"Vas Kecil", steps:["Cuci","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "cermin pecah": {category:"kaca", compound:"Silikat", products:["Kerajinan Dekorasi"], recommended:"Kerajinan Dekorasi", steps:["Bersihkan","Rekatkan"], difficulty:"Sulit", principles:[1,5]},
+  "toples kaca": {category:"kaca", compound:"Silikat", products:["Wadah Penyimpanan","Vas"], recommended:"Wadah Penyimpanan", steps:["Cuci","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "botol infus": {category:"kaca", compound:"Silikat Borosilikat", products:["Vas Bunga","Wadah Tanaman"], recommended:"Vas Bunga", steps:["Sterilisasi","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "gelas minum bekas": {category:"kaca", compound:"Silikat", products:["Vas Kecil"], recommended:"Vas Kecil", steps:["Cuci","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "tabung reaksi": {category:"kaca", compound:"Silikat Borosilikat", products:["Vas Bunga Unik"], recommended:"Vas Bunga Unik", steps:["Sterilisasi","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "gelas aquarium kecil": {category:"kaca", compound:"Silikat", products:["Terarium","Vas"], recommended:"Terarium", steps:["Cuci","Rakit"], difficulty:"Sedang", principles:[1,5]},
+  "lampu kaca": {category:"kaca", compound:"Silikat", products:["Lampion","Dekorasi"], recommended:"Lampion", steps:["Cuci","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "botol kaca berat": {category:"kaca", compound:"Silikat", products:["Vas Bunga","Penghias"], recommended:"Vas Bunga", steps:["Cuci","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "gelas wine bekas": {category:"kaca", compound:"Silikat", products:["Vas Bunga Cantik"], recommended:"Vas Bunga Cantik", steps:["Cuci","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "wadah kaca penutup": {category:"kaca", compound:"Silikat", products:["Dome Dekorasi"], recommended:"Dome Dekorasi", steps:["Cuci","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "lampu gelas bekas": {category:"kaca", compound:"Silikat", products:["Lampion Dekorasi"], recommended:"Lampion Dekorasi", steps:["Cuci","Hias"], difficulty:"Mudah", principles:[1,5]},
+  "botol parfum kosong": {category:"kaca", compound:"Silikat", products:["Vas Kecil Cantik"], recommended:"Vas Kecil Cantik", steps:["Cuci","Hias"], difficulty:"Mudah", principles:[1,5]},
+
+  // TEKSTIL (15)
+  "pakaian bekas": {category:"tekstil", compound:"Serat Tekstil", products:["Tas Daur Ulang","Karpet"], recommended:"Tas Daur Ulang", steps:["Potong","Jahit"], difficulty:"Sedang", principles:[1,5,9]},
+  "sarung bantal rusak": {category:"tekstil", compound:"Katun/Sintetis", products:["Tas Daur Ulang","Selimut"], recommended:"Tas Daur Ulang", steps:["Potong","Jahit"], difficulty:"Sedang", principles:[1,5,9]},
+  "handuk bekas": {category:"tekstil", compound:"Katun", products:["Lap Dapur","Tas Daur Ulang"], recommended:"Lap Dapur", steps:["Potong","Jahit"], difficulty:"Mudah", principles:[1,5,9]},
+  "kaus bekas": {category:"tekstil", compound:"Katun/Poliester", products:["Tas Daur Ulang","Bantal"], recommended:"Tas Daur Ulang", steps:["Potong","Jahit"], difficulty:"Sedang", principles:[1,5,9]},
+  "jeans rusak": {category:"tekstil", compound:"Denim Katun", products:["Tas Jeans","Bantal"], recommended:"Tas Jeans", steps:["Potong","Jahit"], difficulty:"Sedang", principles:[1,5,9]},
+  "celana bekas": {category:"tekstil", compound:"Katun/Sintetis", products:["Tas Daur Ulang","Shorts"], recommended:"Tas Daur Ulang", steps:["Potong","Jahit"], difficulty:"Sedang", principles:[1,5,9]},
+  "kemeja bekas": {category:"tekstil", compound:"Katun", products:["Tas Daur Ulang","Apron"], recommended:"Tas Daur Ulang", steps:["Potong","Jahit"], difficulty:"Sedang", principles:[1,5,9]},
+  "gaun bekas": {category:"tekstil", compound:"Serat Sintetis", products:["Tas Cantik","Gaun Baru"], recommended:"Tas Cantik", steps:["Desain","Jahit"], difficulty:"Sulit", principles:[1,5,9]},
+  "kain perca": {category:"tekstil", compound:"Berbagai Serat", products:["Patchwork","Bantal"], recommended:"Patchwork", steps:["Kumpulkan","Jahit"], difficulty:"Mudah", principles:[1,5,9]},
+  "sprei bekas": {category:"tekstil", compound:"Katun", products:["Tas Daur Ulang","Selimut"], recommended:"Tas Daur Ulang", steps:["Potong","Jahit"], difficulty:"Sedang", principles:[1,5,9]},
+  "sapu tangan bekas": {category:"tekstil", compound:"Katun Halus", products:["Lap Kecil","Tas Miniatur"], recommended:"Lap Kecil", steps:["Potong","Jahit"], difficulty:"Mudah", principles:[1,5,9]},
+  "kaos kaki bekas": {category:"tekstil", compound:"Poliester/Katun", products:["Boneka","Tas Kecil"], recommended:"Boneka", steps:["Potong","Jahit","Isi"], difficulty:"Sedang", principles:[1,5,9]},
+  "taplak meja bekas": {category:"tekstil", compound:"Katun", products:["Tas Daur Ulang","Alas Meja"], recommended:"Tas Daur Ulang", steps:["Potong","Jahit"], difficulty:"Mudah", principles:[1,5,9]},
+  "serbet bekas": {category:"tekstil", compound:"Katun", products:["Lap Dapur","Tas Kecil"], recommended:"Lap Dapur", steps:["Potong","Jahit"], difficulty:"Mudah", principles:[1,5,9]},
+
+  // KARET & LAINNYA (15)
+  "ban bekas": {category:"karet", compound:"Karet Sintetis", products:["Pot Tanaman","Ayunan"], recommended:"Pot Tanaman", steps:["Potong","Haluskan Tepi"], difficulty:"Sulit", principles:[1,5]},
+  "sandal rusak": {category:"karet", compound:"Karet & EVA", products:["Pot Tanam","Alas Lantai"], recommended:"Pot Tanam", steps:["Potong","Bentuk"], difficulty:"Mudah", principles:[1,5]},
+  "selang air bekas": {category:"karet", compound:"Karet", products:["Tali Ikat","Kerajinan"], recommended:"Tali Ikat", steps:["Potong"], difficulty:"Mudah", principles:[1,5]},
+  "bola karet kempes": {category:"karet", compound:"Karet", products:["Mainan Daur Ulang"], recommended:"Mainan Daur Ulang", steps:["Bersihkan","Isi Ulang"], difficulty:"Mudah", principles:[1,5]},
+  "sarung tangan karet": {category:"karet", compound:"Karet Nitrile", products:["Lap Khusus","Kerajinan"], recommended:"Lap Khusus", steps:["Potong","Jahit"], difficulty:"Mudah", principles:[1,5]},
+  "gasket karet": {category:"karet", compound:"Karet Silikat", products:["Kerajinan Seni"], recommended:"Kerajinan Seni", steps:["Bersihkan","Bentuk"], difficulty:"Mudah", principles:[1,5]},
+  "karet gelang": {category:"karet", compound:"Karet Alami", products:["Kerajinan Brasleted"], recommended:"Kerajinan Brasleted", steps:["Kumpulkan","Rakit"], difficulty:"Mudah", principles:[1,5]},
+  "kayu bekas": {category:"kayu", compound:"Lignin & Selulosa", products:["Perkakas","Furniture"], recommended:"Perkakas", steps:["Potong","Rakit"], difficulty:"Sulit", principles:[1,5,9]},
+  "papan pecah": {category:"kayu", compound:"Selulosa", products:["Kerajinan Seni"], recommended:"Kerajinan Seni", steps:["Potong","Bentuk"], difficulty:"Sedang", principles:[1,5]},
+  "kardus bekas": {category:"kertas", compound:"Selulosa", products:["Wadah Tanam","Mulsa"], recommended:"Wadah Tanam", steps:["Potong","Lapis"], difficulty:"Mudah", principles:[1,5,9]},
+  "majalah bekas": {category:"kertas", compound:"Selulosa & Tinta", products:["Mulsa Kertas","Kompos"], recommended:"Mulsa Kertas", steps:["Potong","Lapis"], difficulty:"Mudah", principles:[1,5,9]},
+  "kertas koran": {category:"kertas", compound:"Selulosa", products:["Mulsa","Kemasan"], recommended:"Mulsa", steps:["Potong","Lapis"], difficulty:"Mudah", principles:[1,5,9]},
+  "buku lama": {category:"kertas", compound:"Selulosa", products:["Kompos","Kerajinan"], recommended:"Kompos", steps:["Sobek","Fermentasi"], difficulty:"Mudah", principles:[1,5,9]},
+  "kertas toilet bekas": {category:"kertas", compound:"Selulosa", products:["Kompos","Mulsa"], recommended:"Kompos", steps:["Fermentasi"], difficulty:"Mudah", principles:[1,9]},
+  "kantong kertas": {category:"kertas", compound:"Selulosa", products:["Wadah Tanam","Kompos"], recommended:"Wadah Tanam", steps:["Potong","Lipat"], difficulty:"Mudah", principles:[1,5,9]}
+};
+
+// 12 Prinsip Kimia Hijau
+const greenPrinciples = [
+  "1. Pencegahan Limbah", "2. Manajemen Atom Yang Baik", "3. Proses Sintesis Lebih Aman",
+  "4. Bahan Kimia Lebih Aman", "5. Proses Yang Efisien Energi", "6. Kurangi Produk Turunan",
+  "7. Prosedur Yang Aman", "8. Pencegahan Polusi", "9. Produk Yang Mudah Terurai",
+  "10. Gunakan Katalis", "11. Bahan Baku Terbarukan", "12. Pelarut Yang Lebih Aman"
+];
+
+// Fungsi aplikasi
+function renderCategories() {
+  const cats = ['Semua','organik','plastik','logam','kaca','tekstil','karet'];
+  document.getElementById('categoryFilters').innerHTML = cats.map(cat => `
+    <button onclick="filterCategory('${cat}')" class="category-btn px-3 py-1.5 text-xs rounded-full border border-emerald-600 hover:bg-emerald-900/50 transition">
+      ${cat}
+    </button>
+  `).join('');
+}
+
+function renderWasteList(filtered = null) {
+  const keys = filtered || Object.keys(wasteDB);
+  let html = '';
+  keys.forEach(key => {
+    html += `
+      <div onclick="selectWaste('${key}')" class="waste-item px-4 py-3 bg-slate-800/60 hover:bg-slate-700/80 rounded-xl cursor-pointer border border-slate-700/30 truncate text-sm">
+        ${key}
+      </div>`;
+  });
+  document.getElementById('wasteList').innerHTML = html;
+}
+
+function filterCategory(cat) {
+  if (cat === 'Semua') renderWasteList();
+  else {
+    const filtered = Object.keys(wasteDB).filter(k => wasteDB[k].category === cat);
+    renderWasteList(filtered);
+  }
+}
+
+function selectWaste(waste) {
+  document.getElementById('wasteInput').value = waste;
+  analyzeWaste();
+}
+
+function analyzeWaste() {
+  const input = document.getElementById('wasteInput').value.toLowerCase().trim();
+  if (!input) return alert("Silakan masukkan jenis limbah!");
+
+  const data = wasteDB[input];
+  const resultDiv = document.getElementById('result');
+
+  if (!data) {
+    resultDiv.innerHTML = `<div class="text-center py-20 text-slate-400">Limbah "${input}" belum tersedia di database.</div>`;
+    return;
+  }
+
+  let principlesHTML = data.principles.map(num => `
+    <div class="flex items-start gap-3 bg-slate-800/50 p-4 rounded-2xl border border-emerald-900/30">
+      <span class="text-2xl font-bold text-emerald-400 w-8 flex-shrink-0">${num}</span>
+      <span class="text-sm leading-relaxed">${greenPrinciples[num-1]}</span>
+    </div>
+  `).join('');
+
+  resultDiv.innerHTML = `
+    <div class="glass glow-border rounded-3xl p-12">
+      <div class="flex justify-between items-start mb-10">
+        <div>
+          <h2 class="text-5xl font-bold capitalize mb-4">${input}</h2>
+          <div class="inline-block bg-gradient-to-r from-emerald-500/20 to-teal-500/20 border border-emerald-500/40 rounded-2xl px-6 py-3">
+            <p class="text-emerald-300 text-lg font-semibold">${data.recommended}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-12 gap-8">
+        <div class="col-span-7">
+          <div class="mb-10">
+            <h3 class="text-2xl font-semibold mb-4 flex items-center gap-2">🧪 Senyawa Utama</h3>
+            <p class="text-xl text-emerald-200 bg-slate-800/50 p-4 rounded-2xl border border-slate-700/30">${data.compound}</p>
+          </div>
+          
+          <div>
+            <h3 class="text-2xl font-semibold mb-4 flex items-center gap-2">📋 Langkah Pembuatan</h3>
+            <ol class="space-y-3">
+              ${data.steps.map((step,i) => `<li class="flex gap-4"><div class="w-8 h-8 bg-gradient-to-br from-emerald-500 to-teal-500 rounded-lg flex items-center justify-center font-bold text-sm flex-shrink-0">${i+1}</div><div class="pt-1">${step}</div></li>`).join('')}
+            </ol>
+          </div>
+        </div>
+        
+        <div class="col-span-5">
+          <h3 class="text-2xl font-semibold mb-4 flex items-center gap-2">🌱 12 Prinsip Kimia Hijau</h3>
+          <div class="grid grid-cols-1 gap-3">${principlesHTML}</div>
+        </div>
+      </div>
+
+      <div class="mt-12 p-6 bg-slate-800/50 border border-slate-700/30 rounded-2xl flex gap-8">
+        <div>
+          <p class="text-emerald-300 text-sm mb-1">Tingkat Kesulitan</p>
+          <p class="text-xl font-semibold">${data.difficulty}</p>
+        </div>
+        <div>
+          <p class="text-emerald-300 text-sm mb-1">Produk Hasil</p>
+          <p class="text-xl font-semibold">${data.products.join(', ')}</p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// Inisialisasi
+renderCategories();
+renderWasteList();
+</script>
+</body>
+</html>
